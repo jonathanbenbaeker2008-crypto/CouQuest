@@ -1,17 +1,5 @@
 <!DOCTYPE html>
 <html lang="en">
-  <style>
-@import url('https://fonts.googleapis.com/css2?family=Righteous&display=swap');
-body{background:#160a2b;color:#fff}
-.leaflet-tile-pane{filter:invert(1) hue-rotate(220deg) saturate(1.6) brightness(.95)}
-#panel{background:linear-gradient(160deg,#2a0f4a,#160a2b);border-top:3px solid #ff3ea5;box-shadow:0 -6px 24px #ff3ea577}
-h2{font-family:Righteous,sans-serif;font-size:24px;color:#ff8ac9;text-shadow:0 0 10px #ff3ea5}
-button,.btn{font-family:Righteous,sans-serif;background:linear-gradient(90deg,#ff3ea5,#ff9a3c);color:#fff;box-shadow:0 0 12px #ff3ea588}
-.soft{background:transparent;color:#5ff5ff;border:2px solid #5ff5ff;box-shadow:0 0 8px #5ff5ff66}
-input,textarea,#search input{background:#241040;color:#fff;border:1px solid #8b4dff}
-.stop{border-color:#8b4dff;background:#ffffff0d}
-.pin{background:#ff3ea5;box-shadow:0 0 14px 4px #ff3ea5}
-</style>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -20,7 +8,7 @@ input,textarea,#search input{background:#241040;color:#fff;border:1px solid #8b4
   <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Love Quest">
-<meta name="theme-color" content="#1a73e8">
+<meta name="theme-color" content="#160a2b">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 *{box-sizing:border-box}
@@ -29,152 +17,4 @@ body{margin:0;font:16px system-ui,sans-serif;color:#202124;height:100vh;height:1
 #search{position:absolute;top:10px;left:10px;right:10px;z-index:1000;display:flex;gap:6px;max-width:460px}
 #search input{flex:1;min-width:0;border-radius:24px;box-shadow:0 2px 8px #0004;border:0;padding:12px 18px}
 #panel{max-height:46%;overflow:auto;padding:14px;box-shadow:0 -2px 10px #0002;z-index:1001}
-input,textarea{font:inherit;width:100%;padding:9px;border:1px solid #ccc;border-radius:8px;margin:3px 0}
-button,.btn{font:inherit;border:0;border-radius:20px;padding:9px 15px;background:#1a73e8;color:#fff;cursor:pointer;text-decoration:none;display:inline-block;margin:3px 3px 3px 0}
-.soft{background:#e8f0fe;color:#1a56b0}
-.stop{border:1px solid #ddd;border-radius:12px;padding:8px;margin:8px 0}
-.pin{background:#d93025;color:#fff;border:2px solid #fff;border-radius:50%;text-align:center;line-height:26px;font-weight:700;box-shadow:0 1px 5px #0006}
-h2{margin:0 0 6px;font-size:19px}p{margin:6px 0;white-space:pre-wrap}
-[hidden]{display:none!important}
-</style>
-</head>
-<body>
-<form id="search"><input id="q" placeholder="Search a place" aria-label="Search a place"><button>Search</button></form>
-<div id="map"></div>
-<div id="panel"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script>
-const $=id=>document.getElementById(id), panel=$('panel'), RADIUS=60;
-const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
-const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
-const btn=(text,fn,cls='')=>el('button',{type:'button',textContent:text,onclick:fn,className:cls});
-
-const encode=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-const decode=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
-
-const map=L.map('map',{zoomControl:false}).setView([51.1,10.4],6);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
-L.control.zoom({position:'bottomright'}).addTo(map);
-const layer=L.layerGroup().addTo(map);
-let me=null, meDot=null, watching=false;
-
-function locate(center){
-  if(!navigator.geolocation){alert('This browser has no location.');return}
-  if(center&&me)map.setView(me,17);
-  if(watching)return;
-  watching=true; let first=center&&!me;
-  navigator.geolocation.watchPosition(p=>{
-    me=L.latLng(p.coords.latitude,p.coords.longitude);
-    if(!meDot)meDot=L.circleMarker(me,{radius:8,color:'#fff',fillColor:'#1a73e8',fillOpacity:1}).addTo(map);
-    meDot.setLatLng(me);
-    if(first){map.setView(me,16);first=false}
-    updateDistance();
-  },()=>{watching=false;alert('Location not available. Please allow it in your browser.')},{enableHighAccuracy:true});
-}
-const locBtn=L.control({position:'bottomright'});
-locBtn.onAdd=()=>{const b=btn('◎ Me',()=>locate(true));L.DomEvent.disableClickPropagation(b);return b};
-locBtn.addTo(map);
-
-function draw(stops,count=stops.length){
-  layer.clearLayers();
-  const pts=stops.slice(0,count).map(s=>[s.a,s.o]);
-  L.polyline(pts,{dashArray:'6 8',color:'#1a73e8'}).addTo(layer);
-  pts.forEach((p,i)=>L.marker(p,{icon:L.divIcon({className:'pin',html:String(i+1),iconSize:[30,30]})}).addTo(layer));
-}
-
-$('search').onsubmit=async e=>{
-  e.preventDefault();
-  const q=$('q').value.trim(); if(!q)return;
-  try{
-    const r=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q))).json();
-    if(r[0])map.setView([+r[0].lat,+r[0].lon],16); else alert('Place not found.');
-  }catch{alert('Search did not work. Try again.')}
-};
-
-/* ---------- create a quest ---------- */
-function builder(){
-  const d=load('draft')||{t:'',r:'',s:[]};
-  const keep=()=>save('draft',d);
-  const field=(tag,obj,key,ph)=>el(tag,{value:obj[key]||'',placeholder:ph,oninput:e=>{obj[key]=e.target.value;keep()}});
-  const out=el('div');
-  function render(){
-    keep(); draw(d.s);
-    panel.replaceChildren(
-      el('h2',{textContent:'Create a quest'}),
-      el('p',{textContent:'Tap the map to add stops, in the order they should be solved.'}),
-      field('input',d,'t','Quest name, e.g. Our anniversary hunt'),
-      ...d.s.map((s,i)=>el('div',{className:'stop'},
-        el('b',{textContent:'Stop '+(i+1)}),
-        field('input',s,'n','Riddle or place name'),
-        field('textarea',s,'k','Task, e.g. Take a selfie with the statue'),
-        btn('↑ Earlier',()=>{if(i){[d.s[i-1],d.s[i]]=[d.s[i],d.s[i-1]];render()}},'soft'),
-        btn('Delete',()=>{d.s.splice(i,1);render()},'soft'))),
-      field('textarea',d,'r','Final reward message, shown after the last stop'),
-      btn('Create quest link',share),
-      btn('Start over',()=>{if(confirm('Delete this quest?')){save('draft',null);builder()}},'soft'),
-      out);
-    out.replaceChildren();
-  }
-  function share(){
-    if(!d.s.length){alert('Add at least one stop first.');return}
-    const url=location.href.split('#')[0]+'#q='+encode(d);
-    const box=el('input',{value:url,readOnly:true,onfocus:e=>e.target.select()});
-    out.replaceChildren(box,
-      btn('Send to my love',async()=>{
-        try{
-          if(navigator.share)await navigator.share({title:'A quest for you',url});
-          else{await navigator.clipboard.writeText(url);alert('Link copied!')}
-        }catch{box.select()}
-      }),
-      el('a',{className:'btn soft',href:url,target:'_blank',textContent:'Test it'}));
-    if(location.protocol==='file:')out.prepend(el('p',{textContent:'⚠️ Put this file online first. This link only works on your own device.'}));
-    out.scrollIntoView();
-  }
-  map.on('click',e=>{d.s.push({a:+e.latlng.lat.toFixed(6),o:+e.latlng.lng.toFixed(6),n:'',k:''});render();panel.scrollTop=panel.scrollHeight});
-  render();
-  if(d.s.length)map.fitBounds(d.s.map(s=>[s.a,s.o]),{padding:[40,60],maxZoom:16});
-}
-
-/* ---------- play a quest ---------- */
-let updateDistance=()=>{};
-function player(quest,key){
-  $('search').hidden=true;
-  let step=load(key)||0;
-  function go(){save(key,++step);render()}
-  function render(){
-    const s=quest.s[step];
-    draw(quest.s,Math.min(step+1,quest.s.length));
-    if(!s){
-      updateDistance=()=>{};
-      panel.replaceChildren(el('h2',{textContent:'🎉 Quest complete!'}),el('p',{textContent:quest.r||'You did it!'}),
-        btn('Play again',()=>{step=0;save(key,0);render()},'soft'));
-      return;
-    }
-    map.setView([s.a,s.o],16);
-    const dist=el('p',{textContent:'Tap "Show my location" to check in.'});
-    const check=btn("I'm here ✓",()=>{
-      if(!me){locate(false);alert('Looking for you. Try again in a few seconds.');return}
-      const m=Math.round(me.distanceTo([s.a,s.o]));
-      if(m<=RADIUS)go(); else alert('Not yet! '+m+' m to go.');
-    });
-    panel.replaceChildren(
-      el('h2',{textContent:(quest.t||'Your quest')+' · '+(step+1)+'/'+quest.s.length}),
-      el('p',{textContent:s.n||'Go to the pin'}),el('p',{textContent:s.k||''}),dist,check,
-      btn('Show my location',()=>locate(true),'soft'),
-      el('a',{className:'btn soft',target:'_blank',rel:'noopener',textContent:'Directions',href:'https://www.google.com/maps/dir/?api=1&travelmode=walking&destination='+s.a+','+s.o}),
-      btn('GPS broken? Skip',()=>{if(confirm('Skip the location check?'))go()},'soft'));
-    updateDistance=()=>{if(me)dist.textContent=Math.round(me.distanceTo([s.a,s.o]))+' m away'};
-    updateDistance();
-  }
-  render();
-}
-
-window.onhashchange=()=>location.reload();
-if(location.hash.startsWith('#q=')){
-  try{const code=location.hash.slice(3);player(decode(code),'p:'+code)}
-  catch{panel.textContent='This quest link is broken. Ask for a new one.'}
-}else builder();
-</script>
-</body>
-</html>
+input,textarea{font:inherit;width:100%;
